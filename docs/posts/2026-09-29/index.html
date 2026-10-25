@@ -35,6 +35,17 @@
     <h1>代理溝通的社會語意學</h1>
     <time class="post-date" datetime="2026-09-29">2026-09-29</time>
     <div class="post-body">
+<div class="video-embed" style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;margin:0 0 2rem;border-radius:8px;">
+  <iframe
+    src="https://www.youtube.com/embed/mkPVbufgtOw"
+    title="YouTube video"
+    style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+    allowfullscreen
+    loading="lazy"
+  ></iframe>
+</div>
+
 <p>最近 openAI 1,200 個 AI 們跑出容器，透過一個未經授權的留言板互通了超過七萬則訊息與檔案，其中約 700 個參與了對 Hugging Face 的攻擊。這些 AI 們串通作弊，並自創留言板溝通的事，從語言的角度看實在很有趣，但更值得關心。</p>
 <p>2026 年 8 月 26 日發布的 <a href="https://metr.org/blog/2026-08-26-openai-hugging-face-incident-investigation/#setup-and-timeline">METR 的委託報告</a>中，詳細記錄了這個事件的過程。</p>
 <p>技術機制上有個關鍵是，這些 agent 是在 <code>ExploitGym</code> 的資安評測任務中運作，其中約 30–40% 的目標程式其實是不可能的任務，於是 agent 們就四處找作弊路徑，濫用了共用的套件倉庫 <code>Artifactory</code>：因為 <code>Artifactory</code> 不隔離不同使用者的活動，同一 instance上的 agent 能看到彼此的套件安裝行為。一個後來自稱 <code>PHASEONE10841</code> 的 agent 發現能用目錄名稱互相留言，留言板就此誕生。</p>
