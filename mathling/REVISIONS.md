@@ -1,3 +1,18 @@
+# Revision notes — November 2026 (Chapter 9 interactive simulations)
+
+## New
+- Three self-contained interactive simulations in Chapter 9, EN + 中文, each a `<div class="sim" id="sim-…">` block in `book.md` / `book.zh.md`:
+  - `sim-manifold` (§9.1, after the "ant on the crumpled sheet" box): rotatable Swiss-roll point cloud; click two points to compare ambient vs. geodesic distance; unroll the sheet; toggle off-manifold points.
+  - `sim-curvature` (§9.1, after the order-dependence box): "polite∘negate" vs "negate∘polite" walked on a flat plane and on a sphere; step-size slider; gap-vs-step chart.
+  - `sim-htree` (§9.2, after the "always more room" box): the same binary tree in a Euclidean disc and a Poincaré disc; depth slider / growth animation; sibling spacing in both metrics; circumference chart (2πr vs 2π sinh r).
+- Shared styling for all `.sim` widgets now lives in `template.html` (`/* INTERACTIVE SIMULATIONS */`). Widgets carry only their own JS.
+- Source of truth for the three widgets: `extras/widgets/gen_ch9.py` (one JS body, EN/ZH string tables). `python3 extras/widgets/gen_ch9.py --insert` regenerates and splices them into both books (replacing any previous copy with the same id). Editing the HTML directly in `book.md` also works, but the generator will overwrite it on the next `--insert`.
+
+## Notes
+- All geometry is exact: Poincaré distances, geodesic steps on the sphere, hyperbolic sibling distance `2·asinh(sinh ρ · sin(π/2ᵏ))`; with radial step ρ = k·ln 2·1.05 the hyperbolic sibling spacing is constant across depth, which is the point of the demo.
+- Widgets need no network; KaTeX (CDN) only renders the `$…$` in the captions.
+- Tested headless (Chromium) on both languages: no console errors; distances agree after unrolling; gap(flat) = 0.
+
 # Revision notes — September 2026
 
 ## How to publish

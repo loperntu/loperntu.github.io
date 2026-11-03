@@ -122,6 +122,41 @@ p code, li code { background: var(--color-accent-bg); padding: 0.12em 0.35em; bo
 /* ═══ DEEP DIVE / NOTE ═══ */
 .deep-dive { background: linear-gradient(135deg, #F0EBE3 0%, #EDE7DC 100%); border-left: 3px solid var(--color-accent); border-radius: 0 5px 5px 0; padding: 1rem 1.3rem; margin: 1.5rem 0; font-size: 0.93rem; color: var(--color-text-secondary); }
 
+/* ═══ INTERACTIVE SIMULATIONS (shared by .sim widgets in book.md) ═══ */
+.sim { background: linear-gradient(145deg, #1a1814 0%, #2a2520 100%); border: 1px solid #3d3630; border-radius: 12px; padding: 1.4rem 1.5rem; margin: 2rem 0; color: #e8e0d6; font-family: var(--font-body); }
+.sim-head { display: flex; align-items: baseline; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 0.3rem; }
+.sim-head h4 { font-family: var(--font-display); font-size: 1.15rem; font-weight: 600; color: #E8CBA8; margin: 0; }
+.sim-badge { font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; background: rgba(176,137,104,0.2); color: #B08968; padding: 0.15em 0.6em; border-radius: 3px; font-weight: 600; }
+.sim-desc { font-size: 0.82rem; color: #9e958a; margin-bottom: 1rem; line-height: 1.5; text-align: left; }
+.sim-desc strong { color: #c8c0b6; }
+.sim-stage { display: flex; gap: 1.2rem; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+.sim-fig { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; max-width: 100%; }
+.sim-fig canvas { border-radius: 10px; background: #15120f; box-shadow: inset 0 0 50px rgba(0,0,0,0.35), 0 0 24px rgba(176,137,104,0.08); max-width: 100%; height: auto; touch-action: none; }
+.sim-fig canvas.grab { cursor: grab; }
+.sim-fig canvas.grab:active { cursor: grabbing; }
+.sim-cap { font-size: 0.72rem; color: #8a8279; letter-spacing: 0.04em; text-align: center; width: 0; min-width: 100%; line-height: 1.4; }
+.sim-panel { flex: 1 1 220px; min-width: 220px; }
+.sim-box { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 0.8rem 1rem; margin-bottom: 0.7rem; }
+.sim-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: #8a8279; margin-bottom: 0.3rem; }
+.sim-value { font-family: var(--font-mono); font-size: 0.95rem; color: #E8CBA8; }
+.sim-value small { font-size: 0.72rem; color: #9e958a; }
+.sim-explain { font-size: 0.75rem; color: #7a7268; margin-top: 0.3rem; line-height: 1.45; }
+.sim-controls { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-top: 0.6rem; }
+.sim-btn { background: rgba(176,137,104,0.15); border: 1px solid rgba(176,137,104,0.3); color: #B08968; padding: 0.35em 0.85em; border-radius: 5px; cursor: pointer; font-size: 0.75rem; font-family: inherit; transition: all 0.2s; }
+.sim-btn:hover { background: rgba(176,137,104,0.3); color: #E8CBA8; }
+.sim-btn.active { background: rgba(176,137,104,0.4); color: #fff; border-color: #B08968; }
+.sim-range { display: flex; align-items: center; gap: 0.6rem; font-size: 0.75rem; color: #9e958a; width: 100%; margin-top: 0.5rem; }
+.sim-range input[type=range] { flex: 1; accent-color: #B08968; min-width: 80px; }
+.sim-range output { font-family: var(--font-mono); color: #E8CBA8; min-width: 3.2em; text-align: right; }
+.sim-legend { font-size: 0.72rem; color: #7a7268; margin-top: 0.8rem; line-height: 1.7; }
+.sim-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+.sim-stage.wide .sim-panel { flex-basis: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem; align-items: start; margin-top: 0.4rem; }
+.sim-stage.wide .sim-box { margin-bottom: 0; }
+.sim-stage.wide .sim-range, .sim-stage.wide .sim-controls, .sim-stage.wide .sim-legend { margin-top: 0; }
+.sim-stage.wide .sim-range { grid-column: span 2; }
+.sim-stage.wide .sim-panel > .sim-fig { grid-column: span 3; margin-top: 0.3rem; width: 100%; }
+@media (max-width: 700px) { .sim-stage { flex-direction: column; align-items: center; } .sim-panel { min-width: 100%; } .sim-stage.wide .sim-panel { grid-template-columns: 1fr; } .sim-stage.wide .sim-range, .sim-stage.wide .sim-fig { grid-column: span 1; } }
+
 /* ═══ LISTS ═══ */
 ul, ol { margin: 0.7rem 0 1.1rem 1.4rem; }
 li { margin-bottom: 0.35rem; line-height: 1.55; }

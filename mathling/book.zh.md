@@ -750,6 +750,105 @@ $$\|B(\mathbf{h}_i - \mathbf{h}_j)\|^2 \approx d_T(i, j),$$
 > 想像一張紙被揉成一團，漂浮在房間裡。房間是三維的，但住在紙上的一隻螞蟻只經驗到兩個維度：前後與左右。紙上的兩點可能*隔空*很近，*沿著紙面*卻很遠。高維表徵被認為也有類似的行為：向量存在於一個（比如說）768 維的空間中，但具語言意義的狀態只佔據其中一個薄得多、皺成一團的曲面。螞蟻能移動的方向數是**內在維度**；房間的大小是**外圍維度**。
 {.intuition}
 
+<div class="sim" id="sim-manifold">
+  <div class="sim-head"><h4>互動：皺紙上的螞蟻</h4><span class="sim-badge">拖曳・點選・攤平</span></div>
+  <p class="sim-desc">每個點都是一個表徵——比方說一個句子——落在一張捲進三維空間的二維紙面上。顏色是紙面自己的座標（可想成「正式程度」之類的漸層）。<strong>拖曳</strong>旋轉視角；<strong>點選兩個點</strong>，比較<em>隔空</em>的直線距離與螞蟻<em>沿紙面</em>必須走的距離；再按<strong>攤平</strong>，看兩者如何趨於一致。</p>
+  <div class="sim-stage wide">
+    <div class="sim-fig">
+      <canvas id="mfCanvas" class="grab" width="520" height="380"></canvas>
+      <div class="sim-cap">外圍空間 ℝ³・資料流形即捲起的紙面</div>
+    </div>
+    <div class="sim-panel">
+      <div class="sim-box"><div class="sim-label">已選取的點對</div>
+        <div class="sim-value" id="mfPair">請點選兩個點</div></div>
+      <div class="sim-box"><div class="sim-label">隔空——外圍 ‖u − v‖</div>
+        <div class="sim-value" id="mfAir">—</div>
+        <div class="sim-explain">對原始向量直接算餘弦或歐氏距離時，量到的就是這個。</div></div>
+      <div class="sim-box"><div class="sim-label">沿紙面——內在（測地）</div>
+        <div class="sim-value" id="mfSheet">—</div>
+        <div class="sim-explain" id="mfVerdict"></div></div>
+      <div class="sim-box"><div class="sim-label">維度</div>
+        <div class="sim-value">外圍 = 3 <small>·</small> 內在 = 2</div></div>
+      <div class="sim-controls" style="grid-column:span 2">
+        <button class="sim-btn" id="mfUnroll">攤平紙面</button>
+        <button class="sim-btn" id="mfOff">流形外的點</button>
+        <button class="sim-btn" id="mfReset">重設</button>
+      </div>
+      <div class="sim-legend" style="grid-column:span 3"><i style="background:linear-gradient(90deg,#C97A7A,#E8CBA8,#7A9CC6);border-radius:3px;width:40px"></i> 內在座標<br>
+        <i style="background:#fff"></i> 隔空 &nbsp; <i style="background:#E8CBA8"></i> 沿紙面 &nbsp; <i style="background:#666"></i> 流形外（如不合語法）</div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  const cv=document.getElementById('mfCanvas'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
+  const T0=1.25*Math.PI,T1=3.5*Math.PI,NT=44,NH=11,HS=6;      // spiral r=t, sheet half-height HS
+  const arc=t=>0.5*(t*Math.sqrt(1+t*t)+Math.asinh(t));           // arc length of the spiral
+  const S0=arc(T0),S1=arc(T1),SM=(S0+S1)/2,SC=(S1-S0);
+  const pts=[];
+  for(let i=0;i<NT;i++)for(let j=0;j<NH;j++){const t=T0+(T1-T0)*i/(NT-1),h=-1+2*j/(NH-1);
+    pts.push({t,h,s:arc(t),u:i/(NT-1)});}
+  const offPts=[{x:0,y:0.25,z:0},{x:5,y:-0.5,z:-4},{x:-6,y:0.9,z:3},{x:2,y:-1.3,z:8}];
+  let a=0,target=0,yaw=-0.6,pitch=0.8,sel=[],drag=null,moved=false,showOff=false;
+  // rolled and flat positions share real units, so distances are comparable at every stage of unrolling
+  const pos3=p=>{const rx=p.t*Math.cos(p.t),rz=p.t*Math.sin(p.t),fx=p.s-SM,y=p.h*HS;
+    return {x:rx*(1-a)+fx*a,y,z:rz*(1-a)};};
+  const KR=15,KF=(W-40)/SC;                                          // view scale: rolled vs flat
+  const proj=q=>{const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+    const x=q.x*cy+q.z*sy,z=-q.x*sy+q.z*cy,y=q.y*cp-z*sp,zz=q.y*sp+z*cp;
+    const k=KR*(1-a)+KF*a;return {x:W/2+x*k,y:H/2-y*k,z:zz};};
+  const col=u=>{const c=u<0.5?[201+(232-201)*u*2,122+(203-122)*u*2,122+(168-122)*u*2]:[232+(122-232)*(u-0.5)*2,203+(156-203)*(u-0.5)*2,168+(198-168)*(u-0.5)*2];
+    return `rgb(${c.map(Math.round).join(',')})`;};
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    const P=pts.map((p,i)=>({...proj(pos3(p)),i})).sort((p,q)=>p.z-q.z);
+    // sheet mesh (faint)
+    ctx.lineWidth=0.6;ctx.strokeStyle='rgba(232,203,168,0.12)';
+    for(let i=0;i<NT;i++){ctx.beginPath();for(let j=0;j<NH;j++){const q=proj(pos3(pts[i*NH+j]));j?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);}ctx.stroke();}
+    for(let j=0;j<NH;j++){ctx.beginPath();for(let i=0;i<NT;i++){const q=proj(pos3(pts[i*NH+j]));i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);}ctx.stroke();}
+    // geodesic + chord
+    if(sel.length===2){const A=pts[sel[0]],B=pts[sel[1]];
+      ctx.beginPath();for(let k=0;k<=40;k++){const f=k/40,s=A.s+(B.s-A.s)*f,h=A.h+(B.h-A.h)*f;
+        // invert arc length → t by bisection
+        let lo=T0,hi=T1;for(let n=0;n<30;n++){const m=(lo+hi)/2;arc(m)<s?lo=m:hi=m;}
+        const q=proj(pos3({t:(lo+hi)/2,h,s}));k?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y);}
+      ctx.strokeStyle='#E8CBA8';ctx.lineWidth=2.2;ctx.stroke();
+      const pa=proj(pos3(A)),pb=proj(pos3(B));ctx.beginPath();ctx.moveTo(pa.x,pa.y);ctx.lineTo(pb.x,pb.y);
+      ctx.setLineDash([5,4]);ctx.strokeStyle='rgba(255,255,255,0.85)';ctx.lineWidth=1.6;ctx.stroke();ctx.setLineDash([]);}
+    // points
+    for(const p of P){const r=sel.includes(p.i)?6:2.6;ctx.beginPath();ctx.arc(p.x,p.y,r,0,7);
+      ctx.fillStyle=sel.includes(p.i)?'#fff':col(pts[p.i].u);ctx.globalAlpha=0.5+0.5*Math.max(0,Math.min(1,(p.z+12)/24));ctx.fill();ctx.globalAlpha=1;
+      if(sel.includes(p.i)){ctx.fillStyle='#fff';ctx.font='bold 12px sans-serif';ctx.fillText(sel[0]===p.i?'u':'v',p.x+8,p.y-6);}}
+    if(showOff){for(const o of offPts){const q=proj({x:o.x*(1-a)+o.x*2.2*a,y:o.y*HS,z:o.z*(1-a)});ctx.beginPath();ctx.arc(q.x,q.y,4,0,7);ctx.fillStyle='#777';ctx.fill();
+      ctx.fillStyle='#8a8279';ctx.font='11px sans-serif';ctx.fillText('*流形外',q.x+7,q.y+4);}}
+  }
+  function info(){if(sel.length<2)return;const A=pts[sel[0]],B=pts[sel[1]],pa=pos3(A),pb=pos3(B);
+    const air=Math.hypot(pa.x-pb.x,pa.y-pb.y,pa.z-pb.z)/HS,sheet=Math.hypot(A.s-B.s,(A.h-B.h)*HS)/HS;   // in sheet-height units
+    document.getElementById('mfPair').textContent='u ↔ v';
+    document.getElementById('mfAir').textContent=air.toFixed(2);document.getElementById('mfSheet').textContent=sheet.toFixed(2);
+    const r=sheet/Math.max(air,1e-6);
+    document.getElementById('mfVerdict').textContent=r>2.5?'隔空是鄰居，紙上是陌路——外圍度量在此處會誤導。':r>1.2?'差距中等：紙面的彎曲開始起作用。':'兩種意義下都很近——局部看來紙面是平的，兩種度量一致。';}
+  function tick(){if(Math.abs(a-target)>0.004){a+=(target-a)*0.08;draw();info();requestAnimationFrame(tick);}else if(a!==target){a=target;draw();info();}}
+  cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};moved=false;cv.setPointerCapture(e.pointerId);});
+  cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>3)moved=true;
+    yaw+=dx*0.01;pitch=Math.max(-1.4,Math.min(1.4,pitch+dy*0.01));drag={x:e.clientX,y:e.clientY};draw();});
+  cv.addEventListener('pointerup',e=>{if(drag&&!moved){const b=cv.getBoundingClientRect(),mx=(e.clientX-b.left)*W/b.width,my=(e.clientY-b.top)*H/b.height;
+      let best=-1,bd=14;pts.forEach((p,i)=>{const q=proj(pos3(p)),d=Math.hypot(q.x-mx,q.y-my);if(d<bd){bd=d;best=i;}});
+      if(best>=0){if(sel.length>=2)sel=[best];else if(sel[0]!==best)sel.push(best);info();draw();}}drag=null;});
+  document.getElementById('mfUnroll').onclick=function(){target=target?0:1;this.classList.toggle('active',!!target);this.textContent=target?'重新捲起':'攤平紙面';tick();};
+  document.getElementById('mfOff').onclick=function(){showOff=!showOff;this.classList.toggle('active',showOff);draw();};
+  document.getElementById('mfReset').onclick=()=>{yaw=-0.6;pitch=0.8;sel=[];target=0;a=0;document.getElementById('mfUnroll').classList.remove('active');document.getElementById('mfUnroll').textContent='攤平紙面';
+    document.getElementById('mfPair').textContent='請點選兩個點';document.getElementById('mfAir').textContent='—';document.getElementById('mfSheet').textContent='—';document.getElementById('mfVerdict').textContent='';draw();};
+  draw();
+})();
+</script>
+
+
+
+
+
+
+
 表徵學習中的**流形假說**主張：語言資料——語境中的詞、構式、言談步驟——佔據一個高維外圍空間中的一個有結構的子集 $\mathcal{M}$。對語言學家而言，關鍵的重新詮釋是：
 
 - 外圍空間是表徵空間（嵌入空間、隱藏狀態空間）。
@@ -789,10 +888,159 @@ $$\Delta_{E_1\circ E_2}(s)\approx \Delta_{E_1}(s)+\Delta_{E_2}(s),$$
 > 在平坦的地板上，先往北走 3 公尺再往東走 4 公尺，和先往東走 4 公尺再往北走 3 公尺，會到達同一個地點。在像球面這樣的彎曲表面上，兩條路線的終點會略有不同，而且差距隨繞行範圍變大而增加。這種對順序的依賴*就是*曲率。當「改得禮貌」再「加上否定」，與「加上否定」再「改得禮貌」落在不同的地方時，表徵空間正在告訴我們：這兩個因素彼此互動。
 {.intuition}
 
+<div class="sim" id="sim-curvature">
+  <div class="sim-head"><h4>互動：編輯的先後順序重要嗎？</h4><span class="sim-badge">滑桿・行走・拖曳球面</span></div>
+  <p class="sim-desc">兩位編輯從同一個句子 <em>s</em> 出發。一位先<strong>改得禮貌</strong>再<strong>加上否定</strong>（金色）；另一位先<strong>加上否定</strong>再<strong>改得禮貌</strong>（藍色）。每一步編輯都是固定方向、固定長度的一步。在平坦表面上，兩條路線永遠會合；在彎曲表面上則否——而且落差隨步幅變大。這道落差就是看得見的曲率：兩個因素<em>彼此互動</em>的印記。</p>
+  <div class="sim-stage wide">
+    <div class="sim-fig"><canvas id="cvFlat" width="280" height="280"></canvas><div class="sim-cap">平坦空間（K = 0）：路線必會合</div></div>
+    <div class="sim-fig"><canvas id="cvSphere" class="grab" width="280" height="280"></canvas><div class="sim-cap">彎曲空間（K > 0）：路線分岔——拖曳可旋轉</div></div>
+    <div class="sim-panel">
+      <div class="sim-box"><div class="sim-label">終點落差——平坦</div><div class="sim-value" id="cvGapFlat">0.000</div>
+        <div class="sim-explain">編輯可交換：Δ₁∘₂ = Δ₁ + Δ₂ 恰好成立。</div></div>
+      <div class="sim-box"><div class="sim-label">終點落差——彎曲</div><div class="sim-value" id="cvGapSphere">—</div>
+        <div class="sim-explain" id="cvExplain"></div></div>
+      <div class="sim-box"><div class="sim-legend" style="margin:0"><i style="background:#E8CBA8"></i> 禮貌 → 否定<br><i style="background:#7A9CC6"></i> 否定 → 禮貌</div></div>
+      <div class="sim-range"><span>步幅</span><input type="range" id="cvStep" min="0.15" max="1.3" step="0.01" value="0.7"><output id="cvStepOut">0.70</output></div>
+      <div class="sim-controls"><button class="sim-btn active" id="cvWalk">再走一次</button></div>
+      <div class="sim-fig"><canvas id="cvChart" width="520" height="120"></canvas><div class="sim-cap">落差對步幅（彎曲）；虛線＝平坦</div></div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  const CW=520;const F=document.getElementById('cvFlat'),S=document.getElementById('cvSphere'),C=document.getElementById('cvChart');
+  const fx=F.getContext('2d'),sx=S.getContext('2d'),cx=C.getContext('2d');
+  const GOLD='#E8CBA8',BLUE='#7A9CC6';let d=0.7,prog=1,yaw=0.35,pitch=-0.25,drag=null;
+  // ── sphere geometry: p on unit sphere, v unit tangent
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const step=(p,v,t)=>{const c=Math.cos(t),s=Math.sin(t);return [[c*p[0]+s*v[0],c*p[1]+s*v[1],c*p[2]+s*v[2]],[-s*p[0]+c*v[0],-s*p[1]+c*v[1],-s*p[2]+c*v[2]]];};
+  const turnL=(p,v)=>cross(p,v),turnR=(p,v)=>cross(v,p);
+  const p0=[0,-0.35,0.937],v0=[0,0.937,0.35];                     // start, heading "north"
+  function spherePath(order){ // returns sampled points for both legs
+    let p=p0,v=v0,out=[];const legs=order==='NE'?['N','E']:['E','N'];
+    for(const L of legs){if(L==='E')v=turnR(p,v);else if(out.length)v=turnL(p,v);
+      for(let k=0;k<=24;k++){const [q]=step(p,v,d*k/24);out.push(q);}[p,v]=step(p,v,d);}
+    return out;}
+  const ang=(a,b)=>Math.acos(Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1]+a[2]*b[2])));
+  const gapFor=dd=>{const save=d;d=dd;const A=spherePath('NE'),B=spherePath('EN');d=save;return ang(A[A.length-1],B[B.length-1]);};
+  const proj=q=>{const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+    const x=q[0]*cy+q[2]*sy,z=-q[0]*sy+q[2]*cy,y=q[1]*cp-z*sp,zz=q[1]*sp+z*cp;return {x:140+x*118,y:140-y*118,z:zz};};
+  function drawSphere(){sx.clearRect(0,0,280,280);
+    const g=sx.createRadialGradient(110,100,10,140,140,130);g.addColorStop(0,'#2e2923');g.addColorStop(1,'#15120f');
+    sx.beginPath();sx.arc(140,140,118,0,7);sx.fillStyle=g;sx.fill();sx.strokeStyle='rgba(176,137,104,0.35)';sx.lineWidth=1.2;sx.stroke();
+    sx.lineWidth=0.7;for(let la=-60;la<=60;la+=30){sx.beginPath();let first=true;for(let lo=0;lo<=360;lo+=6){const a=la*Math.PI/180,b=lo*Math.PI/180;const q=proj([Math.cos(a)*Math.sin(b),Math.sin(a),Math.cos(a)*Math.cos(b)]);
+      if(q.z<0){first=true;continue;}first?sx.moveTo(q.x,q.y):sx.lineTo(q.x,q.y);first=false;}sx.strokeStyle='rgba(232,203,168,0.13)';sx.stroke();}
+    for(let lo=0;lo<180;lo+=30){sx.beginPath();let first=true;for(let la=-90;la<=90;la+=4){const a=la*Math.PI/180,b=lo*Math.PI/180;const q=proj([Math.cos(a)*Math.sin(b),Math.sin(a),Math.cos(a)*Math.cos(b)]);
+      if(q.z<0){first=true;continue;}first?sx.moveTo(q.x,q.y):sx.lineTo(q.x,q.y);first=false;}sx.strokeStyle='rgba(232,203,168,0.13)';sx.stroke();}
+    const paths=[['NE',GOLD],['EN',BLUE]],ends=[];
+    for(const [o,c] of paths){const P=spherePath(o),n=Math.max(2,Math.round(P.length*prog));sx.beginPath();let first=true;
+      for(let i=0;i<n;i++){const q=proj(P[i]);if(q.z<-0.05){first=true;continue;}first?sx.moveTo(q.x,q.y):sx.lineTo(q.x,q.y);first=false;}
+      sx.strokeStyle=c;sx.lineWidth=2.4;sx.stroke();const e=proj(P[n-1]);ends.push(e);sx.beginPath();sx.arc(e.x,e.y,4.5,0,7);sx.fillStyle=c;sx.fill();}
+    const s0=proj(p0);sx.beginPath();sx.arc(s0.x,s0.y,4,0,7);sx.fillStyle='#fff';sx.fill();sx.fillStyle='#c8c0b6';sx.font='11px sans-serif';sx.fillText('s',s0.x+7,s0.y+4);
+    if(prog>=1){sx.beginPath();sx.moveTo(ends[0].x,ends[0].y);sx.lineTo(ends[1].x,ends[1].y);sx.setLineDash([3,3]);sx.strokeStyle='rgba(255,255,255,0.7)';sx.lineWidth=1.2;sx.stroke();sx.setLineDash([]);}}
+  function drawFlat(){fx.clearRect(0,0,280,280);fx.strokeStyle='rgba(232,203,168,0.13)';fx.lineWidth=0.7;
+    for(let i=20;i<280;i+=26){fx.beginPath();fx.moveTo(i,0);fx.lineTo(i,280);fx.stroke();fx.beginPath();fx.moveTo(0,i);fx.lineTo(280,i);fx.stroke();}
+    const k=110,ox=70,oy=210,L=d*k;
+    const draw=(legs,c,off)=>{fx.beginPath();let x=ox+off,y=oy+off;fx.moveTo(x,y);const n=prog*2;
+      legs.forEach((L_,i)=>{const f=Math.max(0,Math.min(1,n-i));if(L_==='N')y-=L*f;else x+=L*f;fx.lineTo(x,y);});
+      fx.strokeStyle=c;fx.lineWidth=2.4;fx.stroke();fx.beginPath();fx.arc(x,y,4.5,0,7);fx.fillStyle=c;fx.fill();};
+    draw(['N','E'],GOLD,0);draw(['E','N'],BLUE,2);
+    fx.beginPath();fx.arc(ox,oy,4,0,7);fx.fillStyle='#fff';fx.fill();fx.fillStyle='#c8c0b6';fx.font='11px sans-serif';fx.fillText('s',ox-14,oy+4);}
+  function drawChart(){cx.clearRect(0,0,CW,120);const x0=34,y0=98,w=CW-50,h=80;
+    cx.strokeStyle='rgba(232,203,168,0.25)';cx.lineWidth=1;cx.beginPath();cx.moveTo(x0,y0-h);cx.lineTo(x0,y0);cx.lineTo(x0+w,y0);cx.stroke();
+    const maxG=gapFor(1.3)*1.05;cx.beginPath();for(let i=0;i<=60;i++){const dd=0.15+1.15*i/60,g=gapFor(dd);const X=x0+w*(dd-0.15)/1.15,Y=y0-h*g/maxG;i?cx.lineTo(X,Y):cx.moveTo(X,Y);}
+    cx.strokeStyle='#fff';cx.lineWidth=1.6;cx.stroke();
+    cx.beginPath();cx.moveTo(x0,y0);cx.lineTo(x0+w,y0);cx.strokeStyle=GOLD;cx.setLineDash([2,3]);cx.stroke();cx.setLineDash([]);
+    const g=gapFor(d),X=x0+w*(d-0.15)/1.15,Y=y0-h*g/maxG;cx.beginPath();cx.arc(X,Y,4,0,7);cx.fillStyle='#fff';cx.fill();
+    cx.fillStyle='#8a8279';cx.font='10px sans-serif';cx.fillText('步幅',x0+w-70,y0+14);cx.save();cx.translate(10,y0-10);cx.rotate(-Math.PI/2);cx.fillText('落差',0,0);cx.restore();
+    cx.fillStyle=GOLD;cx.fillText('平坦：落差 = 0',x0+4,y0-4);}
+  function info(){const g=gapFor(d);document.getElementById('cvGapSphere').textContent=g.toFixed(3)+' rad';
+    document.getElementById('cvExplain').textContent=g<0.08?'步幅小、落差小：放大來看表面近乎平坦——這就是局部線性。':g<0.4?'兩種順序的終點已明顯分開：順序依賴開始浮現。':'大迴圈、大落差：兩個編輯強烈互動——可加性已失效。';}
+  function redraw(){drawFlat();drawSphere();drawChart();info();}
+  function walk(){prog=0;const t0=performance.now();(function f(){prog=Math.min(1,(performance.now()-t0)/1400);drawFlat();drawSphere();if(prog<1)requestAnimationFrame(f);})();}
+  document.getElementById('cvStep').oninput=e=>{d=+e.target.value;document.getElementById('cvStepOut').textContent=d.toFixed(2);prog=1;redraw();};
+  document.getElementById('cvWalk').onclick=walk;
+  S.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};S.setPointerCapture(e.pointerId);});
+  S.addEventListener('pointermove',e=>{if(!drag)return;yaw+=(e.clientX-drag.x)*0.01;pitch=Math.max(-1.3,Math.min(1.3,pitch+(e.clientY-drag.y)*0.01));drag={x:e.clientX,y:e.clientY};drawSphere();});
+  S.addEventListener('pointerup',()=>drag=null);
+  redraw();walk();
+})();
+</script>
+
+
+
+
+
+
+
 ### 9.2 雙曲幾何與詞彙階層
 
 > 雙曲空間是一個越往外走、就越有空間的空間。皺摺的萵苣葉與鉤針編織的珊瑚模型是它的物理近似：它們的邊緣之所以起皺，是因為邊緣比一個平面圓盤所能容納的還要多。家族樹有同樣的問題——每一代都倍增——在平面上，葉節點很快就沒有空間而擠在一起。在雙曲空間中，圓周長以 $2\pi \sinh r \approx \pi e^{r}$ 而非 $2\pi r$ 增長，所以下一代永遠有空間。
 {.intuition}
+
+<div class="sim" id="sim-htree">
+  <div class="sim-head"><h4>互動：一棵永遠不缺位子的樹</h4><span class="sim-badge">生長・比較</span></div>
+  <p class="sim-desc">同一棵二元分類樹，佈置在兩個大小相同的圓盤裡。左邊是<strong>歐氏</strong>圓盤：半徑隨深度線性增加，每一代只能分享 $2\pi r$ 的圓周，葉節點越擠越密。右邊是雙曲空間的<strong>龐加萊圓盤</strong>：每一層的手足節點之間保持<em>固定的雙曲距離</em>——看起來擁擠，只因圓盤把無限大的平面壓進了有限的畫面。讓樹長大，看看數字怎麼變。</p>
+  <div class="sim-stage wide">
+    <div class="sim-fig"><canvas id="htEuc" width="280" height="280"></canvas><div class="sim-cap">歐氏圓盤——葉節點擁擠</div></div>
+    <div class="sim-fig"><canvas id="htHyp" width="280" height="280"></canvas><div class="sim-cap">龐加萊圓盤——永遠有空間</div></div>
+    <div class="sim-panel">
+      <div class="sim-box"><div class="sim-label">目前世代</div><div class="sim-value" id="htCount">—</div></div>
+      <div class="sim-box"><div class="sim-label">手足間距——歐氏（圓盤半徑＝1）</div><div class="sim-value" id="htEucGap">—</div><div class="sim-explain">每一代減半：2πr / 2ᵏ。葉節點很快重疊。</div></div>
+      <div class="sim-box"><div class="sim-label">手足間距——雙曲距離</div><div class="sim-value" id="htHypGap">—</div><div class="sim-explain">維持不變。螢幕上的像素間距在縮小，真實距離沒有。</div></div>
+      <div class="sim-range"><span>深度</span><input type="range" id="htDepth" min="1" max="7" step="1" value="3"><output id="htDepthOut">3</output></div>
+      <div class="sim-controls"><button class="sim-btn" id="htGrow">再長一層</button><button class="sim-btn" id="htPlay">動畫生長</button></div>
+      <div class="sim-fig"><canvas id="htChart" width="520" height="120"></canvas><div class="sim-cap">半徑 r 的圓之周長——線性增長 vs 指數增長</div></div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  const E=document.getElementById('htEuc'),Hc=document.getElementById('htHyp'),C=document.getElementById('htChart');
+  const ex=E.getContext('2d'),hx=Hc.getContext('2d'),cx=C.getContext('2d'),CW=520;
+  const R=126,c0=140,MAXD=7,LN2=Math.log(2),GOLD='#E8CBA8';let depth=3,playing=null;
+  const colD=k=>['#E8CBA8','#8CB4A0','#7A9CC6','#C97A7A','#B08968','#9E9BC6','#8CB4A0','#C97A7A'][k];
+  // node (k,i): depth k, index i in 0..2^k-1 ; angle evenly spaced, parent = (k-1, i>>1)
+  const theta=(k,i)=>2*Math.PI*(i+0.5)/Math.pow(2,k);
+  const eucPos=(k,i)=>{const r=k/MAXD*R,t=theta(k,i);return {x:c0+r*Math.cos(t),y:c0+r*Math.sin(t)};};
+  const rho=k=>k*LN2*1.05;                                   // hyperbolic radius
+  const hypPos=(k,i)=>{const r=Math.tanh(rho(k)/2)*R,t=theta(k,i);return {x:c0+r*Math.cos(t),y:c0+r*Math.sin(t)};};
+  const sibHyp=k=>2*Math.asinh(Math.sinh(rho(k))*Math.sin(Math.PI/Math.pow(2,k)));   // true hyperbolic sibling distance
+  const sibEuc=k=>2*Math.PI*(k/MAXD)/Math.pow(2,k);                                  // Euclidean, disk radius = 1
+  function disk(ctx){ctx.clearRect(0,0,280,280);const g=ctx.createRadialGradient(c0,c0,0,c0,c0,R);g.addColorStop(0,'#2a2520');g.addColorStop(1,'#15120f');
+    ctx.beginPath();ctx.arc(c0,c0,R,0,7);ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='rgba(176,137,104,0.3)';ctx.lineWidth=1.2;ctx.stroke();}
+  function drawTree(ctx,pos,geo){disk(ctx);
+    for(let k=1;k<=depth;k++)for(let i=0;i<Math.pow(2,k);i++){const a=pos(k-1,i>>1),b=pos(k,i);ctx.beginPath();ctx.moveTo(a.x,a.y);
+      if(geo){const mx=(a.x+b.x)/2-c0,my=(a.y+b.y)/2-c0,n=Math.hypot(mx,my)/R,pull=0.35*(1-n);ctx.quadraticCurveTo(c0+mx*(1-pull),c0+my*(1-pull),b.x,b.y);}else ctx.lineTo(b.x,b.y);
+      ctx.strokeStyle='rgba(176,137,104,0.28)';ctx.lineWidth=k<=2?1.2:0.8;ctx.stroke();}
+    for(let k=0;k<=depth;k++){const r=k===0?6:Math.max(1.6,5.5-k*0.65);for(let i=0;i<Math.pow(2,k);i++){const p=pos(k,i);ctx.beginPath();ctx.arc(p.x,p.y,r,0,7);ctx.fillStyle=colD(k);ctx.fill();}}}
+  function drawChart(){cx.clearRect(0,0,CW,120);const x0=34,y0=100,w=CW-50,h=86,rmax=rho(MAXD);
+    cx.strokeStyle='rgba(232,203,168,0.25)';cx.beginPath();cx.moveTo(x0,y0-h);cx.lineTo(x0,y0);cx.lineTo(x0+w,y0);cx.stroke();
+    const ymax=2*Math.PI*Math.sinh(rmax)*1.04,Y=v=>y0-h*v/ymax,X=r=>x0+w*r/rmax;
+    const curve=(f,c)=>{cx.beginPath();for(let i=0;i<=60;i++){const r=rmax*i/60,X_=X(r),Y_=Y(f(r));i?cx.lineTo(X_,Y_):cx.moveTo(X_,Y_);}cx.strokeStyle=c;cx.lineWidth=1.6;cx.stroke();};
+    curve(r=>2*Math.PI*r,'#9e958a');curve(r=>2*Math.PI*Math.sinh(r),GOLD);
+    const r=rho(depth);[[2*Math.PI*r,'#9e958a'],[2*Math.PI*Math.sinh(r),GOLD]].forEach(([v,c])=>{cx.beginPath();cx.arc(X(r),Y(v),4,0,7);cx.fillStyle=c;cx.fill();});
+    cx.fillStyle='#8a8279';cx.font='10px sans-serif';cx.fillText('r',x0+w-6,y0+12);cx.save();cx.translate(10,y0-14);cx.rotate(-Math.PI/2);cx.fillText('周長',0,0);cx.restore();
+    cx.fillStyle='#9e958a';cx.fillText('2πr',x0+w-28,Y(2*Math.PI*rmax)-4);cx.fillStyle=GOLD;cx.fillText('2π sinh r',x0+w-62,Y(2*Math.PI*Math.sinh(rmax))+12);}
+  function info(){document.getElementById('htDepthOut').textContent=depth;
+    document.getElementById('htCount').textContent=Math.pow(2,depth)+' 片葉 · '+(Math.pow(2,depth+1)-1)+' 個節點';
+    document.getElementById('htEucGap').textContent=sibEuc(depth).toFixed(3);
+    document.getElementById('htHypGap').textContent=sibHyp(depth).toFixed(2)+'  ';document.getElementById('htHypGap').innerHTML+='<small>(螢幕上： '+(2*Math.PI*Math.tanh(rho(depth)/2)*R/Math.pow(2,depth)).toFixed(1)+' px)</small>';}
+  function redraw(){drawTree(ex,eucPos,false);drawTree(hx,hypPos,true);drawChart();info();}
+  const setDepth=k=>{depth=k;document.getElementById('htDepth').value=k;redraw();};
+  document.getElementById('htDepth').oninput=e=>setDepth(+e.target.value);
+  document.getElementById('htGrow').onclick=()=>setDepth(depth<MAXD?depth+1:1);
+  document.getElementById('htPlay').onclick=function(){if(playing){clearInterval(playing);playing=null;this.classList.remove('active');return;}
+    this.classList.add('active');setDepth(1);playing=setInterval(()=>{if(depth>=MAXD){clearInterval(playing);playing=null;this.classList.remove('active');}else setDepth(depth+1);},700);};
+  redraw();
+})();
+</script>
+
+
+
+
+
+
 
 尼克爾與基拉（Nickel & Kiela, 2017）證明，把 WordNet 階層嵌入雙曲空間，所得的表徵遠優於相同維度的歐氏嵌入。僅用兩個雙曲維度，他們就能嵌入一個在歐氏空間中需要數百維的階層。其數學原因很優雅：分支因子為 $b$ 的樹在深度 $n$ 有 $O(b^n)$ 個節點。半徑為 $r$ 的雙曲球，其體積同樣呈指數增長：
 
